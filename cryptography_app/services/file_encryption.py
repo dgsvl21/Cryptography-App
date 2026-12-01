@@ -1,6 +1,7 @@
 #Password-based file encryption
 
 import os
+import time
 import tempfile
 from pathlib import Path
 from cryptography_app.crypto.aes_gcm import NONCE_SIZE, encrypt_with_nonce, decrypt
@@ -25,6 +26,23 @@ def _validate_paths(source:Path, destination:Path) -> None:
     if source.resolve() == destination.resolve():
         raise ValueError("Input and output paths must be different")
 
+#Publish a complete file without overwriting
+def _publish_file(source:Path, destination:Path) -> None:
+    if os.name == "nt": #Windows retry temporary sharing violations
+        for attempt in range(5):
+            try:
+                os.rename(source, destination)
+                return
+            except OSError as error:
+                if getattr(error, "winerror", None) != 32:
+                    raise
+                if attempt == 4:
+                    raise
+
+                time.sleep(0.2)
+    else: #Preserve no overwrite behavior
+        os.link(source, destination)
+
 #Safely publish a complete file without overwriting
 def _write_new(path:Path, data:bytes) -> None:
     fd, temporary_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent) #Create a temporary file in the destination directory with a unique name and exclusive access
@@ -35,10 +53,21 @@ def _write_new(path:Path, data:bytes) -> None:
             file.write(data) #Writes content
             file.flush() #Sent Python buffer data to the OS
             os.fsync(file.fileno()) #Request file data synchronization to disk
-        os.link(temporary_path, path) #Publish only if the destination does not exist and requires hard-link support on the filesystem
-    finally: #Remove the temporary name, even if publishing fails
-        temporary_path.unlink(missing_ok=True)
+        _publish_file(temporary_name, path)
+    #     os.link(temporary_path, path) #Publish only if the destination does not exist and requires hard-link support on the filesystem
+    # finally: #Remove the temporary name, even if publishing fails
+    #     temporary_path.unlink(missing_ok=True)
+    except BaseException as error: #Cleanup if writing or publication fails
+        try:
+            temporary_path.unlink(missing_ok=True)
+        except OSError as cleanup_error:
+            error.add_note(f"Temporary file cleanup failed: {cleanup_error}")
+        raise
+    else: #Windows rename already removes the temporary name
+        if os.name != "nt":
+            temporary_path.unlink(missing_ok=True)
 
+#APAGAR
 # #Create a new output file without overwirting an existing one
 # def _write_new(path:Path, data:bytes) -> None:
 #     created = False
@@ -63,7 +92,7 @@ def encrypt_file(source:str | Path, destination:str | Path, password: str) -> Pa
 
     plaintext = _read_limited(source, MAX_INPUT_SIZE)
 
-    #Generate new crypthographic parameters
+    #Generate new cryptographic parameters
     salt = generate_salt()
     nonce = os.urandom(NONCE_SIZE)
 
