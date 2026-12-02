@@ -54,9 +54,6 @@ def _write_new(path:Path, data:bytes) -> None:
             file.flush() #Sent Python buffer data to the OS
             os.fsync(file.fileno()) #Request file data synchronization to disk
         _publish_file(temporary_name, path)
-    #     os.link(temporary_path, path) #Publish only if the destination does not exist and requires hard-link support on the filesystem
-    # finally: #Remove the temporary name, even if publishing fails
-    #     temporary_path.unlink(missing_ok=True)
     except BaseException as error: #Cleanup if writing or publication fails
         try:
             temporary_path.unlink(missing_ok=True)
@@ -66,19 +63,6 @@ def _write_new(path:Path, data:bytes) -> None:
     else: #Windows rename already removes the temporary name
         if os.name != "nt":
             temporary_path.unlink(missing_ok=True)
-
-#APAGAR
-# #Create a new output file without overwirting an existing one
-# def _write_new(path:Path, data:bytes) -> None:
-#     created = False
-    
-#     try:
-#         with path.open("xb") as file:
-#             file.write(data)
-#     except BaseException:
-#         if created:
-#             path.unlink(missing_ok=True)
-#         raise
 
 #Encrypt a local file into a new .sfe container (integrate Argon2id, AES-GCM and .sfe)
 def encrypt_file(source:str | Path, destination:str | Path, password: str) -> Path:

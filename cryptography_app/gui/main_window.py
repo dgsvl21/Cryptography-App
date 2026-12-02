@@ -3,6 +3,8 @@
 from pathlib import Path
 from cryptography.exceptions import InvalidTag
 from PySide6.QtWidgets import QMainWindow, QWidget, QLabel, QLineEdit, QPushButton, QComboBox, QCheckBox, QFileDialog, QMessageBox, QVBoxLayout, QHBoxLayout
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QPixmap, QPainter, QColor, QPainterPath, QPen
 from cryptography_app.services.file_encryption import  encrypt_file, decrypt_file
 
 #Main graphical interface
@@ -79,9 +81,27 @@ class MainWindow(QMainWindow):
         layout.addStretch()
 
         #Security info
-        security_label = QLabel("AES-256-GCM | Argon2id | Local processing")
-        layout.addWidget(security_label)
-        self.statusBar().showMessage("Ready")
+        security_layout = QHBoxLayout()
+        security_layout.setSpacing(6)
+        security_label = QLabel("AES-256-GCM · Argon2id · Local processing")
+        security_label.setStyleSheet("font-size: 12px;")
+        security_layout.addStretch()
+        security_layout.addWidget(security_label)
+        security_layout.addStretch()
+        layout.addLayout(security_layout)
+        self.status_indicator = QLabel()
+        self.status_indicator.setFixedSize(9, 9)
+        self.status_label = QLabel("Ready")
+        self.status_label.setStyleSheet("font-size: 12px;")
+        status_widget = QWidget()
+        status_layout = QHBoxLayout(status_widget)
+        status_layout.setContentsMargins(6, 0, 0, 0)
+        status_layout.setSpacing(6)
+        status_layout.addWidget(self.status_indicator)
+        status_layout.addWidget(self.status_label)
+        self.statusBar().addWidget(status_widget)
+        self.statusBar().setStyleSheet("QStatusBar::item { border: none; }")
+        self._set_status("Ready")
         layout.activate()
         self.setMinimumSize(self.minimumSize().expandedTo(self.minimumSizeHint()))
 
@@ -93,9 +113,23 @@ class MainWindow(QMainWindow):
         self.show_password_checkbox.toggled.connect(self._toggle_password)
         self.exec_button.clicked.connect(self._exec_operation)
 
+    #Update application status and indicator
+    def _set_status(self, message: str, state: str = "Ready"):
+        colors = {
+        "ready": "#22C55E",
+        "processing": "#F59E0B",
+        "success": "#22C55E",
+        "error": "#EF4444",
+        "warning": "#F59E0B",}
+        color = colors.get(state, "#22C55E")
+        self.status_indicator.setStyleSheet(
+            f"background-color: {color};"
+            "border-radius: 4px;")
+        self.status_label.setText(message)
+
+
     #Update interface for the selected operation
     def _update_operation(self):
-        # print("DEBUG: _update_operation called") APAGAR
         operation = self.operation_combo.currentText()
         self.source_input.clear()
         self.destination_input.clear()
@@ -111,7 +145,7 @@ class MainWindow(QMainWindow):
             self.source_input.setPlaceholderText("Select an encrypted .sfe file")
             self.destination_input.setPlaceholderText("Choose the restored output file")
         
-        self.statusBar().showMessage("Ready")
+        self._set_status("Ready")
 
     #Open a dialog to select the source file
     def _select_source(self):
@@ -125,9 +159,7 @@ class MainWindow(QMainWindow):
         file_path, _ = QFileDialog.getOpenFileName(self, "Select Source File", "", file_filter)
 
         if file_path:
-            # print("Selected file:", file_path) #APAGAR
             self.source_input.setText(file_path)
-            # print("Source input:", self.source_input.text()) #APAGAR
             self.destination_input.clear()
 
     #Open a dialog to select the output file
@@ -156,8 +188,6 @@ class MainWindow(QMainWindow):
                 if not file_path.lower().endswith(".sfe"):
                     file_path += ".sfe"
             self.destination_input.setText(file_path)
-        # print("Source after destination:", self.source_input.text()) #APAGAR
-        # print("Destination:", self.destination_input.text()) #APAGAR
 
     #Show/hide password
     def _toggle_password(self, checked):
@@ -173,12 +203,6 @@ class MainWindow(QMainWindow):
         password = self.password_input.text()
         operation = self.operation_combo.currentText()
 
-        #Temporary Debug #APAGAR
-        print("Source selected:", bool(source)) 
-        print("Destination selected:", bool(destination))
-        print("Password entered:", bool(password))
-        print("Operation:", operation)
-
         #Validate required inputs
         if not source or not destination or not password:
             QMessageBox.warning(self, "Missing information", "Select a source file destination and enter a password")
@@ -193,7 +217,7 @@ class MainWindow(QMainWindow):
             return
         
         self.exec_button.setEnabled(False)
-        self.statusBar().showMessage(f"{operation} operation in progress...")
+        self._set_status(f"{operation} operation in progress...", "processing")
 
         try:
             if operation == "Encrypt":
@@ -201,23 +225,23 @@ class MainWindow(QMainWindow):
             else:
                 decrypt_file(source, destination, password)
         except InvalidTag:
-            self.statusBar().showMessage("Authentication failed")
+            self._set_status("Authentication failed", "error")
             QMessageBox.critical(self, "Authentication failed", "Incorrect password or modified encrypted file")
         
         except FileExistsError:
-            self.statusBar().showMessage("Destination already exists")
+            self._set_status("Destination already exists", "warning")
             QMessageBox.warning(self, "File Already Exists", "Choose a different destination file. Existing files will not be overwritten")
 
         except (ValueError, OSError) as error:
-            self.statusBar().showMessage("Operation failed")
+            self._set_status("Unexpected error", "error")
             QMessageBox.critical(self, "Operation failed", str(error))
 
         except Exception:
-            self.statusBar().showMessage("Unexpected Error")
+            self._set_status("Unexpected error", "error")
             QMessageBox.critical(self, "Unxpected Error", "An unexpected error occurred")
 
         else:
-            self.statusBar().showMessage("Operation completed successfully")
+            self._set_status("Operation completed successfully", "success")
             QMessageBox.information(self, "Success", f"{operation} operation completed successfully. \n\nOutput:\n{destination}")
 
         finally:
