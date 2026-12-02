@@ -29,7 +29,6 @@ def test_temporary_file_removed_after_failure(tmp_path, monkeypatch):
     destination = tmp_path / "output.txt"
     def fail_publish(*args, **kwargs):
         raise OSError("Simulated publication failure")
-    #monkeypatch.setattr(os, "link", fail_publish)
     monkeypatch.setattr(file_encryption, "_publish_file", fail_publish)
     with pytest.raises(OSError):
         _write_new(destination, b"Secure content") 
@@ -62,19 +61,6 @@ def test_destination_created_during_publish(tmp_path, monkeypatch):
         _write_new(destination, b"Our content")
         assert destination.read_bytes() == b"Other process"
         assert list(tmp_path.glob("*.tmp")) == []
-
-#APAGAR
-# def test_destination_created_during_publish(tmp_path, monkeypatch):
-#     destination = tmp_path / "output.txt"
-#     original_link = os.link
-#     def competing_publish(source, target):
-#         destination.write_bytes(b"Other process")
-#         return original_link(source, target)
-#     monkeypatch.setattr(os, "link", competing_publish)
-#     with pytest.raises(FileExistsError):
-#         _write_new(destination, b"Our content")
-#     assert destination.read_bytes() == b"Other process"
-#     assert list(tmp_path.glob("*.tmp")) == []
 
 @pytest.mark.skipif(os.name != "nt", reason="windows-specific sharing violation")
 

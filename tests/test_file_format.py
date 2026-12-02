@@ -61,7 +61,7 @@ def test_invalid_nonce():
     with pytest.raises(ValueError):
         pack_encrypted_data(generate_salt(), b"short", b"\x02" * 32)
 
-#Preparatory test, doesnt prove the herder authentication yet 
+#Preparatory test, doesnt prove the harder authentication yet 
 #Verify the header build to be used as AAD
 def test_authenticated_header():
     key = generate_key()
