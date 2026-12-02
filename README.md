@@ -82,23 +82,40 @@ Cryptography App is designed around established cryptographic primitives rather 
 
 This project is intended for learning and demonstration. Security-sensitive use should depend on a completed implementation, appropriate testing, and independent review.
 
-## Getting Started
+## Installation
 
-The project targets Windows and Python 3.13 or a compatible version. From the repository root:
+Requirements:
+
+- Python 3.13
+- Windows (tested platform)
+
+Create a virtual environment:
 
 ```powershell
 py -3.13 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
 ```
 
-Run the automated tests with:
+Install the dependencies:
 
 ```powershell
-python -m pytest -v
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-The graphical application entry point will be documented when a distributable application is available.
+## Usage
+
+Run the desktop application:
+
+```powershell
+.\.venv\Scripts\python.exe -m cryptography_app.main
+```
+
+## Testing
+
+Run the automated test suite:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v
+```
 
 ## Documentation
 
